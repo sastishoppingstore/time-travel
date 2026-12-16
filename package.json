@@ -1,0 +1,32 @@
+{
+  "name": "time-travel",
+  "version": "1.0.0",
+  "description": "Time Travel agency website and office ledger",
+  "main": "server.js",
+  "scripts": {
+    "test": "node --test test.js",
+    "start": "node server.js",
+    "reset": "node reset.js",
+    "test:restore": "node backup-test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "bootstrap-icons": "^1.13.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "three": "^0.187.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

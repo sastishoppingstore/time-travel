@@ -11,7 +11,7 @@ if (!remote && process.env.VERCEL)
 let db;
 if (remote) {
   const { Pool } = await import("pg");
-  db = new Pool({ connectionString: remote, max: 3 });
+  db = new Pool({ connectionString: remote, max: 3, connectionTimeoutMillis: 15000, idleTimeoutMillis: 10000, allowExitOnIdle: true });
 } else {
   const { PGlite } = await import("@electric-sql/pglite");
   if (dir !== "memory://") mkdirSync(dir, { recursive: true, mode: 0o700 });

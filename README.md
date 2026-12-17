@@ -50,4 +50,4 @@ Before live use verify deployment routing and static assets, enforce HTTPS and d
 
 ## Public preview
 
-The Vercel configuration builds a static review copy using node preview-build.js. This excludes office pages, the server, staff credentials and the database. Public forms download drafts locally. Use npm start for full local operation. Switch the hosting configuration to the server only after provisioning a separate database and testing its permissions.
+With DATABASE_URL unset, node preview-build.js builds a public preview without office pages. Public forms download drafts locally and the API returns 503. Use npm start for local operation. For production, provision a separate Neon PostgreSQL database, run the migration from a secure workstation using the direct connection and store the pooled TLS connection as DATABASE_URL in the Vercel production environment only. Redeploy to enable the office, API and live forms. The build checks for an enabled admin and site configuration. Never commit connection strings or initial passwords.

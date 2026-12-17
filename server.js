@@ -12,6 +12,7 @@ const app = express(),
     if (!res.headersSent) res.json(result);
   };
 const upload = multer({ limits: { fileSize: 3000000 } });
+if (process.env.VERCEL) app.set("trust proxy", 1);
 app.use(
   helmet({
     contentSecurityPolicy: {

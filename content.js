@@ -6,10 +6,10 @@ const item = (title, image, description, details = "", extra = {}) => ({
   ...extra,
 });
 export const site = {
-  headline: "Your next adventure",
-  accent: "starts here.",
+  headline: "The world is",
+  accent: "yours to explore.",
   intro:
-    "From flights and Umrah to tailor-made holidays, plan every part of your journey with Time Travel.",
+    "From sacred journeys to weekend escapes, find flights, stays and tours with a team that knows your route.",
   phone: "",
   whatsapp: "",
   address: "",
@@ -25,6 +25,7 @@ export const site = {
   about:
     "Start with a destination, a budget or just a few dates. We bring flights, accommodation and transfers into one clear plan. Review your quote with our team before you commit.",
   hero: [
+    item("Cappadocia", 50, "Türkiye"),
     item("Maldives", 35, "Indian Ocean"),
     item("Dubai", 4, "United Arab Emirates"),
     item("Lago di Braies", 1, "Italy"),

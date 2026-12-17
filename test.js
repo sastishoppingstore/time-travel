@@ -149,3 +149,15 @@ test("closed periods and reversals", async () => {
   assert.equal(await total("Expense"), 3000);
 });
 test.after(close);
+
+test("booking widget validates hotel, visa, tour and group details",async()=>{
+ const {validateTrip}=await import('./ledger.js')
+ const p={name:"Demo",phone:"00000000",destination:"Dubai",people:"3",departure:today()}
+ const hotel={...p,service:"Hotel booking",rooms:1,guests:3,checkIn:today(),checkOut:"2099-01-01"}
+ assert.doesNotThrow(()=>validateTrip(hotel))
+ assert.throws(()=>validateTrip({...hotel,checkOut:today()}))
+ assert.throws(()=>validateTrip({...p,service:"Visa consultation"}))
+ assert.doesNotThrow(()=>validateTrip({...p,service:"Visa consultation",country:"UAE",nationality:"Pakistani"}))
+ assert.throws(()=>validateTrip({...p,service:"Tour plan",month:"2020-01",days:4}))
+ assert.throws(()=>validateTrip({...p,service:"Group tickets",from:"LHE",to:"DXB",people:"1"}))
+})

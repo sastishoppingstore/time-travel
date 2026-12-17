@@ -36,3 +36,4 @@ public/photos/7.webp  https://images.unsplash.com/photo-1506929562872-bb421503ef
 public/photos/8.webp  https://images.unsplash.com/photo-1511739001486-6bfe10ce785f
 public/photos/9.webp  https://images.unsplash.com/photo-1488646953014-85cb44e25828
 Earth image https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg
+public/photos/50.webp  Original AI-generated Cappadocia sunrise panorama made for Time Travel.

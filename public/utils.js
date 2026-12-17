@@ -18,7 +18,7 @@ export const img = (n, t = "", cls = "") =>
   `<img loading="lazy" src="${photo(n)}" alt="${esc(t)}" class="${cls}">`;
 export const logo = `<a class="logo" href="/"><b>${icon("airplane-fill")}</b>Time<span>Travel</span></a>`;
 export const money = (v) =>
-  Number(v).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+  (Number(v) || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 export const ref = (id) => "TT-" + String(id).padStart(5, "0");
 export const btn = (a, t, cls = "") =>
   `<button type="button" class="${cls}" data-do="${esc(a)}">${t}</button>`;

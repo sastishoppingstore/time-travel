@@ -86,6 +86,7 @@ if (gl) {
       now - last < 33 ||
       document.hidden ||
       scrollY > 700 ||
+      hero.querySelector(".atlas").hidden ||
       (hero.classList.contains("paused") && last)
     )
       return;

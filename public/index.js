@@ -12,7 +12,7 @@ import {
   field as F,
   modal,
   api,
-  bind,
+  bind,notify,
 } from "./utils.js";
 const offline = !!document.querySelector('meta[name="mode"][content="preview"]')
 let { site: s, today } = offline ? {site:await (await fetch("/content.json")).json(),today:new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Karachi"}).format(new Date())} : await api("site"),
@@ -38,11 +38,32 @@ const nav = [
   ["contact", "Contact"],
 ];
 const tabs = [
-  ["airplane", "Flights"],
-  ["moon-stars", "Umrah"],
-  ["suitcase-lg", "Tours"],
-  ["people", "Group Tickets"],
+ ["airplane","Flights"],["buildings","Hotels"],["passport","Visa consultation"],
+ ["suitcase-lg","Tour plans"],["moon-stars","Umrah"],["people","Group tickets"]
 ];
+const routeFields = (name,label,ic,placeholder)=>F(name,i(ic)+" "+label,"text","","required placeholder='"+placeholder+"'")
+const destination=()=>routeFields("destination","Destination","geo-alt","City or country")
+const preferences = () => [
+ null,
+ [destination()+date("checkIn","Check-in")+date("checkOut","Check-out")+num("guests","Guests"),
+ num("rooms","Rooms")+F("hotelClass","Hotel preference",["Any","Budget","3 star","4 star","5 star"])+num("children","Children",0,0),"Hotel booking","Find a stay"],
+ [routeFields("country","Visiting","globe","Country")+F("type","Visa type",["Tourist","Business","Family visit","Study","Transit","Other"])+routeFields("nationality","Nationality","person","Nationality")+date("departure","Travel date"),
+ num("people","Applicants")+F("consultation","Contact preference",["Phone call","WhatsApp","Office visit"]),"Visa consultation","Consult an expert"],
+ [destination()+F("month","Travel month","month","","required min="+today.slice(0,7))+num("people","Travellers")+F("budget","Budget · PKR","number","","min=1 placeholder=Flexible"),num("days","Days",5)+F("interests","Interests","text","","placeholder=Optional"),"Tour plan","Plan a tour"],
+ [F("package","Package",[...s.umrah.map(x=>x.title),"Custom Umrah"])+routeFields("origin","Leaving from","airplane","City")+date("departure","Departure")+num("people","Travellers"),F("rooms","Room sharing",["Double","Triple","Quad","Flexible"])+num("days","Days",14),"Umrah","Plan Umrah"],
+ [routeFields("from","From","airplane","City")+routeFields("to","To","geo-alt","Destination")+date("departure","Departure")+num("people","Group size",10,2),F("group","Group name")+F("flexibility","Date flexibility",["Fixed","± 3 days","Flexible"]),"Group tickets","Get group fares"]
+]
+let active=0, pending={}, drafts={}
+function selectTab(n){
+ const panel=$("#panel")
+ drafts[active]=Object.fromEntries(new FormData(panel.querySelector('form')))
+ active=n
+ document.querySelectorAll(".tabs button").forEach((el,j)=>{el.classList.toggle("active",n===j);el.setAttribute("aria-pressed",String(n===j))})
+ if(n===0)return flight(drafts[0])
+ const [fields,,service,label]=preferences()[n]
+ panel.innerHTML='<form id="travel-search"><div class="choice">'+i(tabs[n][0])+' '+h(service)+' · Personalised quote</div><div class="route">'+fields+'<button>'+label+' '+i("arrow-right")+'</button></div></form>'
+ for(const [key,value] of Object.entries(drafts[n]||{}))if($("#travel-search").elements[key])$("#travel-search").elements[key].value=value
+}
 const head = (k, t, a = "") =>
   `<div class="heading"><div><small>${h(k)}</small><h2>${h(t)}</h2></div>${a}</div>`;
 const ask = (t) =>
@@ -92,13 +113,13 @@ function render() {
     header +
     `
 <div id="home" class="hero"><div class="scene"></div><div class="wrap">
-<div class="copy"><div class="eyebrow">${i("airplane-fill")} TIME TRAVEL AGENCY</div>
+<div class="copy"><div class="eyebrow">${i("airplane-fill")} YOUR TRAVEL PARTNER</div>
 <h1>${h(s.headline)}<br><em>${h(s.accent)}</em></h1><p>${h(s.intro)}</p>
-<div class="row">${link("book", "Book a Ticket " + i("arrow-right"), "btn amber") + link("tours", i("compass") + " Explore Packages", "btn glass")}</div></div>
-<div class="atlas"><div class="halo"></div><div class="orb"></div>
+<div class="row">${link("book", "Plan your trip " + i("arrow-right"), "btn amber") + link("tours", i("compass") + " Explore Packages", "btn glass")}</div></div>
+<div class="atlas" hidden><div class="halo"></div><div class="orb"></div>
 <button class="pin pin1" data-do="ask:Istanbul">${img(5,'Istanbul')}<span>${i("geo-alt-fill")} Istanbul</span></button>
 <button class="pin pin2" data-do="ask:Dubai">${img(4,'Dubai')}<span>${i("geo-alt-fill")} Dubai</span></button></div><div class="slider"></div></div></div>
-<div class="wrap book" id="book"><div class="tabs">${tabs.map(([ic, t], j) => b("tab:" + j, i(ic) + " " + t, j === 0 ? "active" : "")).join("")}</div><div id="panel"></div></div>` +
+<div class="wrap book" id="book"><div class="tabs">${tabs.map(([ic, t], j) => b("tab:" + j, i(ic) + "<span>" + t+"</span>", j === 0 ? "active" : "")).join("")}</div><div id="panel"></div></div>` +
     section(
       "umrah",
       head("Sacred journeys", "Umrah packages", ask("Custom Umrah")) +
@@ -225,6 +246,9 @@ function render() {
 function carousel() {
   const x = s.hero[slide];
   const scene=$(".scene")
+  $(".atlas").hidden=String(x.image)==="50"
+  $(".hero").classList.toggle("sunrise",String(x.image)==="50")
+  scene.style.setProperty("--focus",String(x.image)==="50"?"66%":"55%")
   if(scene.lastElementChild?.getAttribute("src")!==photo(x.image)){
    const next=new Image()
    next.alt=x.title
@@ -247,7 +271,7 @@ setInterval(() => {
     slide = (slide + 1) % s.hero.length;
     carousel();
   }
-}, 9500);
+}, 14500);
 function flight(old = {}) {
   const route = (j) =>
     F(
@@ -266,7 +290,8 @@ function flight(old = {}) {
     ) +
     date("date" + j, i("calendar3") + " Departure");
   $("#panel").innerHTML =
-    `<form id="flights"><div class="radios">${["Return", "One way", "Multi-city"].map((t) => `<label><input type="radio" name="trip" value="${t}" ${t === trip ? "checked" : ""}> ${t}</label>`).join("")}</div><div class="route">${route(0)}${trip === "Return" ? date("returnDate", i("calendar3") + " Return") : ""}${trip === "Multi-city" ? "" : "<button>Find Flights " + i("arrow-right") + "</button>"}</div>${trip === "Multi-city" ? Array.from({ length: legs - 1 }, (_, j) => '<div class="route">' + route(j + 1) + "</div>").join("") + '<div class="row">' + b("leg", "+ Add flight", "soft") + b("less", "Remove leg", "soft") + "<button>Find Flights →</button></div>" : ""}</form>`;
+    `<form id="flights"><div class="radios">${["Return", "One way", "Multi-city"].map((t) => `<label><input type="radio" name="trip" value="${t}" ${t === trip ? "checked" : ""}> ${t}</label>`).join("")}</div><div class="route">${route(0)}${trip === "Return" ? date("returnDate", i("calendar3") + " Return") : ""}${trip === "Multi-city" ? "" : "<button>Get fares " + i("arrow-right") + "</button>"}</div>${trip === "Multi-city" ? Array.from({ length: legs - 1 }, (_, j) => '<div class="route">' + route(j + 1) + "</div>").join("") + '<div class="row">' + b("leg", "+ Add flight", "soft") + b("less", "Remove leg", "soft") + "<button>Get fares →</button></div>" : ""}</form>`;
+  $("#flights .route").insertAdjacentHTML("beforeend",b("swap",i("arrow-left-right")+'<span class="sr">Swap cities</span>',"swap"))
   for (const [k, v] of Object.entries(old))
     if (k !== "trip" && $("#flights").elements[k])
       $("#flights").elements[k].value = v;
@@ -293,25 +318,10 @@ bind(
       legs = Math.max(2, Math.min(6, legs + (a === "leg" ? 1 : -1)));
       flight(Object.fromEntries(new FormData($("#flights"))));
     }
-    if (a === "tab") {
-      document
-        .querySelectorAll(".tabs button")
-        .forEach((el, n) => el.classList.toggle("active", n === +k));
-      if (+k === 0) return flight();
-      $("#panel").innerHTML = form(
-        tabs[k][1],
-        +k === 1
-          ? F(
-              "package",
-              "Package",
-              s.umrah.map((x) => x.title),
-            ) +
-              date("departure", "Departure") +
-              num("people", "Travellers")
-          : +k === 2
-            ? tour
-            : group,
-      );
+    if (a==="tab")selectTab(+k)
+    if (a==="swap"){
+      const form=$("#flights").elements
+      ;[form.from0.value,form.to0.value]=[form.to0.value,form.from0.value]
     }
     if (a === "group") modal("Group tickets", form("Group Tickets", group));
     if (a === "custom") modal("Plan your tour", form("Custom tour", tour));
@@ -363,7 +373,18 @@ bind(
     }
   },
   async (f, p, key) => {
+    if(f.id==="travel-search"){
+      if(active===1 && p.checkOut<=p.checkIn)return notify("Check-out must be after check-in.")
+      if(active===5 && p.from.trim().toLowerCase()===p.to.trim().toLowerCase())return notify("Select two different cities.")
+      pending=p
+      const [,more,service]=preferences()[active]
+      modal(service,"<p>"+Object.values(p).filter(Boolean).map(h).join(" · ")+"</p>"+form(service,more))
+      dlg.querySelector("form").dataset.details="1"
+      return
+    }
     if (f.id === "flights") {
+      if(p.returnDate&&p.returnDate<p.date0)return notify("Choose a return date on or after departure.")
+      if(p.from0.trim().toLowerCase()===p.to0.trim().toLowerCase())return notify("Select two different cities.")
       current = {
         trip,
         legs: Array.from(
@@ -384,6 +405,7 @@ bind(
     }
     p.service = f.dataset.service;
     if (p.service === "Flights") Object.assign(p, current);
+    if (f.dataset.details)Object.assign(p,pending);
     if(offline){
       const lines=Object.entries(p).filter(([,v])=>v).map(([k,v])=>k==="legs"?v.map(l=>l.from+" → "+l.to+" · "+l.date).join("\n"):k+" · "+v)
       const file=new Blob(["Time Travel — draft only\n"+lines.join("\n")],{type:"text/plain"})
@@ -416,4 +438,8 @@ if (location.pathname.startsWith("/blog/")) {
 }
 
 if ($(".hero")) import("./motion.js");
-if ($(".hero")) import("./globe.js").catch(() => {});
+if($(".hero")){
+ const showGlobe=()=>{if(!$(".atlas").hidden){import("./globe.js").catch(()=>{});obs.disconnect()}}
+ const obs=new MutationObserver(showGlobe)
+ obs.observe($(".atlas"),{attributes:true,attributeFilter:["hidden"]});showGlobe()
+}

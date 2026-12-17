@@ -47,6 +47,13 @@ export function validateTrip(p) {
       p.phone.replace(/\D/g, "").length >= 7,
     "Name and phone required",
   );
+  const dateOK = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d>=today() && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d
+  const positive = v=> Number.isInteger(Number(v)) && +v>0 && +v<=1000
+  if(p.service==="Hotel booking") check(p.destination?.trim() && dateOK(p.checkIn) && dateOK(p.checkOut) && p.checkOut>p.checkIn && positive(p.rooms) && positive(p.guests),"Check your hotel dates, rooms and guests.")
+  if(p.service==="Visa consultation") check(p.country?.trim() && p.nationality?.trim() && dateOK(p.departure) && positive(p.people),"Check your destination, nationality and date.")
+  if(p.service==="Tour plan") check(p.destination?.trim() && /^\d{4}-(0[1-9]|1[0-2])$/.test(p.month) && p.month>=today().slice(0,7) && positive(p.days) && positive(p.people),"Check your destination, month and duration.")
+  if(p.service==="Umrah") check(p.package && p.origin?.trim() && dateOK(p.departure) && positive(p.people),"Check your Umrah details.")
+  if(p.service==="Group tickets") check(p.from?.trim() && p.to?.trim() && dateOK(p.departure) && positive(p.people) && +p.people>=2,"Check group size, route and date.")
   if (p.service === "Flights") {
     check(
       Array.isArray(p.legs) &&

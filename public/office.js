@@ -55,13 +55,14 @@ const table = (cols, rows) =>
   `<div class="scroll"><table><thead><tr>${cols.map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${rows.map((r) => "<tr>" + r.map((c) => "<td>" + c + "</td>").join("") + "</tr>").join("") || '<tr><td colspan="12">No records yet</td></tr>'}</tbody></table></div>`;
 const view = (id) => b("view:" + id, ref(id), "text");
 const row = (...a) => '<div class="row">' + a.join("") + "</div>";
+const metricIcon = label=>({"Enquiries":"inbox","Bookings":"airplane","Collections today":"cash-stack","Expenses today":"receipt","Customer dues":"person-lines-fill","Supplier dues":"buildings","Monthly profit":"graph-up-arrow","Overdue":"clock-history","Cash":"wallet2"}[label]||"bank")
 const metrics = (entries) =>
   '<div class="metrics">' +
   entries
     .map(([label, v, a]) =>
       b(
         a,
-        "<span>" + h(label) + "</span><strong>" + money(v) + "</strong>",
+        i(metricIcon(label))+"<span>" + h(label) + "</span><strong>" + money(v) + "</strong>",
         "metric",
       ),
     )
@@ -130,6 +131,26 @@ async function load() {
   T = D.today;
   render();
 }
+function deskSummary(){
+ const pending=kinds("enquiry").map(e=>({e,f:kinds("followup").filter(x=>+x.p.enquiry===e.id).at(-1)?.p}))
+ .filter(({e,f})=>f?.status!=="Closed"&&!kinds("booking").some(v=>+v.p.enquiry===e.id))
+ .sort((a,b)=>(a.f?.next||"9999").localeCompare(b.f?.next||"9999")||b.e.id-a.e.id)
+ const queue='<div class="insight"><div class="insight-head"><h3>Open enquiries</h3>'+b('page:Enquiries','View all →','text')+'</div>'+
+ (pending.length?pending.slice(0,4).map(({e,f})=>b('view:'+e.id,i("chat-left-text")+'<span>'+h(e.p.name)+'<small>'+h(e.p.service)+'</small></span><em>'+h(f?.next||f?.status||'New')+'</em>','nexttask')).join(''):'<p>All caught up. New travel requests will appear here.</p>')+'</div>'
+ const journal=new Map(E.map(e=>[e.id,e]))
+ const days=Array.from({length:7},(_,j)=>{
+   const date=new Date(T+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+j-6)
+   const day=date.toISOString().slice(0,10),label=date.toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'})
+   const funds=L.filter(l=>{const e=journal.get(l.id);return e.day===day&&l.account.startsWith('Funds/')&&!['transfer','opening'].includes(e.kind)&&!(e.kind==='reverse'&&journal.get(+e.p.event)?.kind==='transfer')})
+   const total=sign=>funds.filter(l=>l.cents*sign>0).reduce((s,l)=>s+l.cents*sign,0)/100
+   return {label,day,ins:B?kinds('enquiry').filter(e=>e.day===day).length:total(1),outs:B?kinds('booking').filter(e=>e.day===day).length:total(-1)}
+ })
+ const max=Math.max(1,...days.flatMap(x=>[x.ins,x.outs]))
+ const key1=B?'Enquiries':'Money in',key2=B?'Bookings':'Money out'
+ const totals=['ins','outs'].map((k,j)=>'<span>'+(j?key2:key1)+' <b>'+money(days.reduce((n,d)=>n+d[k],0))+'</b></span>').join('')
+ const chart='<div class="insight"><div class="insight-head"><h3>'+(B?'Reservation activity':'Cash flow · PKR')+'</h3><span>Last 7 days</span></div><div class="legend">'+totals+'</div><div class="week">'+days.map(d=>'<button data-do="daily:'+d.day+'" title="'+d.day+' · '+key1+' '+money(d.ins)+' · '+key2+' '+money(d.outs)+'"><span><b style="height:'+d.ins*100/max+'%"></b><b style="height:'+d.outs*100/max+'%"></b></span>'+d.label+'</button>').join('')+'</div></div>'
+ return '<div class="desk-grid">'+chart+queue+'</div>'
+}
 function render() {
   const menu = [
     ["Overview", "grid"],
@@ -153,7 +174,7 @@ function render() {
         ]
       : []),
   ];
-  root.innerHTML = `<aside>${logo}<div>${menu.map(([t, ic]) => b("page:" + t, i(ic) + t, t === page ? "sel" : "")).join("")}</div>${b("logout", i("box-arrow-left") + "Sign out")}</aside><div class="work"><div class="heading"><h2>${page}</h2>${b("password", i("person-circle") + h(D.user.login) + " · " + D.user.role, "soft")}</div><div id="actions" class="row"></div><div id="filters" class="row"></div><div id="result"></div></div>`;
+  root.innerHTML = `<aside>${logo}<div>${menu.map(([t, ic]) => b("page:" + t, i(ic) + t, t === page ? "sel" : "")).join("")}</div>${b("logout", i("box-arrow-left") + "Sign out")}</aside><div class="work"><div class="heading"><div><small>Time Travel &nbsp; / &nbsp; Office</small><h2>${page}</h2></div><div class="accountmenu">${b("refresh",i("arrow-clockwise")+'<span class="sr">Refresh</span>',"soft")}${b("password", i("person-circle") + h(D.user.login) + " · " + D.user.role, "soft")}</div></div><div id="actions" class="row"></div><div id="filters" class="row"></div><div id="result"></div></div>`;
   const actions = {
     Overview: [
       ...(!B ? ["receipt", "expense"] : []),
@@ -351,7 +372,7 @@ function result() {
               ]
             : []),
         ]) +
-        "<h3>Recent activity</h3>" +
+        deskSummary()+"<h3>Recent activity</h3>" +
         list(E.slice(-10));
       break;
     case "Enquiries":
@@ -1067,6 +1088,12 @@ function go(t) {
 }
 bind(
   async (a, k) => {
+    if(a==="refresh"){if(page!=="Website"||confirm("Reload and discard any unsaved edits?"))await load();return}
+    if(a==="daily"){
+      if(B)modal(k,list(E.filter(e=>e.day===k&&["enquiry","booking"].includes(e.kind))))
+      else{report="Day book";go("Reports");from=until=k;render()}
+      return
+    }
     if (a === "page") go(k);
     if (a === "logout") {
       await api("logout", {});
@@ -1089,12 +1116,7 @@ bind(
           customer: c.id,
           enquiry: k,
           service: p.service,
-          details:
-            p.legs
-              ?.map((l) => l.from + " → " + l.to + " " + l.date)
-              .join("\n") ||
-            p.request ||
-            p.notes,
+          details: Object.entries(p).filter(([key,value])=>value&&!["name","phone","email","website","consent","service"].includes(key)).map(([key,value])=>key==="legs"&&Array.isArray(value)?value.map(l=>l.from+" → "+l.to+" · "+l.date).join("\n"):key.replace(/([A-Z])/g," $1")+" · "+String(value)).join("\n")
         });
     }
     if (a === "convert") entry("booking", { quote: k });
